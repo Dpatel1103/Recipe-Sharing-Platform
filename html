@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dark Recipe Share</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- FAVICON -->
+<link rel="icon" href="https://cdn-icons-png.flaticon.com/512/1046/1046784.png">
+
+<style>
+:root{
+  --bg:#0f172a;
+  --card:#111827;
+  --accent:#22c55e;
+  --text:#e5e7eb;
+  --muted:#9ca3af;
+  --danger:#ef4444;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;font-family:Segoe UI,sans-serif}
+
+body{background:var(--bg);color:var(--text)}
+
+header{
+  background:#020617;
+  padding:16px 24px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  border-bottom:1px solid #1f2937;
+}
+
+header h1{color:var(--accent);font-size:22px}
+
+nav button{
+  background:none;
+  border:none;
+  color:var(--text);
+  margin-left:16px;
+  cursor:pointer;
+}
+nav button:hover{color:var(--accent)}
+
+main{padding:24px;max-width:1200px;margin:auto}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  gap:20px;
+}
+
+.card{
+  background:var(--card);
+  border-radius:14px;
+  overflow:hidden;
+  box-shadow:0 10px 20px rgba(0,0,0,.4);
+}
+
+.card img{
+  width:100%;
+  height:170px;
+  object-fit:cover;
+  cursor:pointer;
+}
+
+.card-content{padding:14px}
+
+.card h3{margin-bottom:8px}
+
+.actions{
+  display:flex;
+  justify-content:space-between;
+  margin-top:10px;
+}
+
+.actions button{
+  background:none;
+  border:none;
+  color:var(--muted);
+  cursor:pointer;
+}
+.actions button.active{color:var(--accent)}
+
+.rating span{
+  cursor:pointer;
+  font-size:18px;
+  color:#374151;
+}
+.rating span.active{color:gold}
+
+/* MODAL */
+.modal{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.7);
+  display:none;
+  align-items:center;
+  justify-content:center;
+}
+.modal-content{
+  background:var(--card);
+  padding:20px;
+  border-radius:14px;
+  max-width:500px;
+  width:90%;
+}
+.modal img{
+  width:100%;
+  border-radius:10px;
+  margin-bottom:12px;
+}
+
+/* FORM */
+form{
+  max-width:500px;
+  margin:auto;
+  background:var(--card);
+  padding:20px;
+  border-radius:14px;
+}
+form input,form textarea{
+  width:100%;
+  padding:10px;
+  margin-bottom:14px;
+  background:#020617;
+  border:1px solid #1f2937;
+  color:var(--text);
+  border-radius:8px;
+}
+form button{
+  width:100%;
+  padding:12px;
+  background:var(--accent);
+  border:none;
+  border-radius:8px;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+#imgWarning{
+  color:var(--danger);
+  font-size:13px;
+  display:none;
+  margin-bottom:12px;
+}
+
+@media(max-width:600px){
+  header h1{font-size:18px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🍲 Dark Recipe Share</h1>
+  <nav>
+    <button onclick="showPage('home')">Home</button>
+    <button onclick="showPage('favorites')">Favorites</button>
+    <button onclick="showPage('add')">Add Recipe</button>
+  </nav>
+</header>
+
+<main>
+
+<section id="home">
+  <div class="grid" id="recipeGrid"></div>
+</section>
+
+<section id="favorites" style="display:none">
+  <h2 style="margin-bottom:16px">❤️ Liked & Favorite Recipes</h2>
+  <div class="grid" id="favGrid"></div>
+</section>
+
+<section id="add" style="display:none">
+  <form onsubmit="addRecipe(event)">
+    <h2 style="margin-bottom:16px">➕ Add New Recipe</h2>
+    <input required id="name" placeholder="Recipe Name">
+    <input required id="image" placeholder="Image URL (Direct image only)">
+    <p id="imgWarning">⚠ Pinterest links are not supported.</p>
+    <textarea required id="desc" placeholder="Recipe Description"></textarea>
+    <button>Add Recipe</button>
+  </form>
+</section>
+
+</main>
+
+<div class="modal" id="modal" onclick="closeModal(event)">
+  <div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+let recipes=[
+  {
+    id:1,
+    name:"Creamy Pasta",
+    image:"https://images.unsplash.com/photo-1525755662778-989d0524087e",
+    desc:"Rich creamy pasta with herbs.",
+    rating:0,
+    liked:false,
+    fav:false
+  },
+  {
+    id:2,
+    name:"Grilled Chicken",
+    image:"https://images.unsplash.com/photo-1670398564097-0762e1b30b3a?q=80&w=871&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D",
+    desc:"Perfectly grilled spicy chicken.",
+    rating:0,
+    liked:false,
+    fav:false
+  }
+];
+
+function isPinterestLink(url){
+  return url.includes("pinterest.com");
+}
+function isDirectImage(url){
+  return /\.(jpg|jpeg|png|webp)$/i.test(url);
+}
+
+function render(grid,data){
+  grid.innerHTML="";
+  data.forEach(r=>{
+    grid.innerHTML+=`
+    <div class="card">
+      <img src="${r.image}" onclick="openModal(${r.id})">
+      <div class="card-content">
+        <h3>${r.name}</h3>
+        <div class="rating">
+          ${[1,2,3,4,5].map(i=>`
+            <span class="${i<=r.rating?'active':''}" onclick="rate(${r.id},${i})">★</span>
+          `).join("")}
+        </div>
+        <div class="actions">
+          <button class="${r.liked?'active':''}" onclick="toggle(${r.id},'liked')">👍 Like</button>
+          <button class="${r.fav?'active':''}" onclick="toggle(${r.id},'fav')">❤️ Fav</button>
+        </div>
+      </div>
+    </div>`;
+  });
+}
+
+function openModal(id){
+  const r=recipes.find(x=>x.id===id);
+  modal.style.display="flex";
+  modalContent.innerHTML=`
+    <img src="${r.image}">
+    <h2>${r.name}</h2>
+    <p style="margin-top:8px">${r.desc}</p>`;
+}
+function closeModal(e){
+  if(e.target.id==="modal") modal.style.display="none";
+}
+
+function rate(id,val){recipes.find(r=>r.id===id).rating=val;refresh()}
+function toggle(id,key){recipes.find(r=>r.id===id)[key]^=true;refresh()}
+
+function showPage(p){
+  ["home","favorites","add"].forEach(s=>document.getElementById(s).style.display="none");
+  document.getElementById(p).style.display="block";
+  refresh();
+}
+
+function refresh(){
+  render(recipeGrid,recipes);
+  render(favGrid,recipes.filter(r=>r.liked||r.fav));
+}
+
+function addRecipe(e){
+  e.preventDefault();
+  const url=image.value.trim();
+  const warn=document.getElementById("imgWarning");
+
+  if(isPinterestLink(url)){
+    warn.style.display="block";
+    warn.textContent="⚠ Pinterest links are blocked. Upload image elsewhere and use direct image URL.";
+    return;
+  }
+  if(!isDirectImage(url)){
+    warn.style.display="block";
+    warn.textContent="⚠ Invalid image URL. Must end with .jpg, .png or .webp";
+    return;
+  }
+
+  warn.style.display="none";
+
+  recipes.push({
+    id:Date.now(),
+    name:name.value,
+    image:url,
+    desc:desc.value,
+    rating:0,
+    liked:false,
+    fav:false
+  });
+
+  e.target.reset();
+  showPage("home");
+}
+
+refresh();
+</script>
+
+</body>
+</html>
